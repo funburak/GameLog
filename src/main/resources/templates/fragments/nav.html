@@ -1,0 +1,15 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<body>
+<nav th:fragment="nav(active)" class="navbar">
+  <a href="/" class="nav-logo">GameLog</a>
+  <div class="nav-links">
+    <a th:href="@{/stats}" class="nav-link" th:classappend="${active == 'stats'} ? ' active'">Stats</a>
+    <a th:href="@{/pending}" class="nav-link" th:classappend="${active == 'pending'} ? ' active'">
+      Pending
+      <span th:if="${pendingCount > 0}" class="nav-badge" th:text="${pendingCount}"></span>
+    </a>
+  </div>
+</nav>
+</body>
+</html>

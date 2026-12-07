@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<head th:replace="~{fragments/head :: head('GameLog — Pending')}"></head>
+<body>
+
+<div th:replace="~{fragments/nav :: nav('pending')}"></div>
+
+<main class="container">
+
+  <div class="page-header">
+    <h1 class="page-title">Pending Processes</h1>
+    <p class="page-subtitle">Executables detected in game store directories that haven't been categorized yet.</p>
+  </div>
+
+  <!-- Empty state -->
+  <div class="empty-state" th:if="${processes.isEmpty()}">
+    <div class="empty-icon">✓</div>
+    <h2>All clear</h2>
+    <p>No unrecognized processes from game directories.</p>
+  </div>
+
+  <div class="card" th:if="${!processes.isEmpty()}">
+    <table class="stats-table">
+      <thead>
+        <tr>
+          <th>Executable</th>
+          <th>Path</th>
+          <th class="col-date">First Seen</th>
+          <th class="col-actions">Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr th:each="p : ${processes}" th:id="'row-' + ${p.id()}">
+          <td class="col-game" th:text="${p.executableName()}"></td>
+          <td class="col-path" th:text="${p.executablePath()}" th:title="${p.executablePath()}"></td>
+          <td class="col-date" th:text="${p.firstSeenAt()}"></td>
+          <td class="col-actions">
+            <button class="btn btn-primary"
+                    th:attr="data-id=${p.id()}, data-name=${p.executableName()}"
+                    onclick="openApprove(this.dataset.id, this.dataset.name)">
+              Add as Game
+            </button>
+            <button class="btn btn-ghost"
+                    th:attr="data-id=${p.id()}"
+                    onclick="ignoreProcess(this.dataset.id)">
+              Ignore
+            </button>
+          </td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+</main>
+
+<!-- Approve modal -->
+<div class="modal-overlay" id="modal-overlay">
+  <div class="modal">
+    <div class="modal-header">
+      <h3>Add as Game</h3>
+      <button class="modal-close" onclick="closeModal()">✕</button>
+    </div>
+    <div class="modal-exe" id="modal-exe"></div>
+    <input type="text" id="modal-input" class="modal-input" placeholder="Enter game name…" autocomplete="off" />
+    <div class="modal-actions">
+      <button class="btn btn-ghost" onclick="closeModal()">Cancel</button>
+      <button class="btn btn-primary" onclick="confirmApprove()">Add Game</button>
+    </div>
+  </div>
+</div>
+
+<script>
+let pendingId = null;
+
+function openApprove(id, exeName) {
+  pendingId = id;
+  document.getElementById('modal-exe').textContent = exeName;
+  document.getElementById('modal-input').value = '';
+  document.getElementById('modal-overlay').classList.add('open');
+  setTimeout(() => document.getElementById('modal-input').focus(), 50);
+}
+
+function closeModal() {
+  document.getElementById('modal-overlay').classList.remove('open');
+  pendingId = null;
+}
+
+async function confirmApprove() {
+  const name = document.getElementById('modal-input').value.trim();
+  if (!name || pendingId === null) return;
+  const res = await fetch(`/api/pending/${pendingId}/approve?gameName=${encodeURIComponent(name)}`, { method: 'POST' });
+  if (res.ok) {
+    document.getElementById('row-' + pendingId)?.remove();
+    closeModal();
+    updateBadge(-1);
+  }
+}
+
+async function ignoreProcess(id) {
+  const res = await fetch(`/api/pending/${id}/ignore`, { method: 'POST' });
+  if (res.ok) {
+    document.getElementById('row-' + id)?.remove();
+    updateBadge(-1);
+  }
+}
+
+function updateBadge(delta) {
+  const badge = document.querySelector('.nav-badge');
+  if (!badge) return;
+  const n = parseInt(badge.textContent) + delta;
+  if (n > 0) badge.textContent = n;
+  else badge.remove();
+}
+
+document.getElementById('modal-input').addEventListener('keydown', e => {
+  if (e.key === 'Enter') confirmApprove();
+  if (e.key === 'Escape') closeModal();
+});
+
+document.getElementById('modal-overlay').addEventListener('click', e => {
+  if (e.target === e.currentTarget) closeModal();
+});
+</script>
+
+</body>
+</html>

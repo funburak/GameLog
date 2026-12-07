@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<head th:replace="~{fragments/head :: head('GameLog — Stats')}"></head>
+<body>
+
+<div th:replace="~{fragments/nav :: nav('stats')}"></div>
+
+<main class="container">
+
+  <!-- Month chips -->
+  <div class="month-selector" th:if="${!months.isEmpty()}">
+    <div class="month-scroll">
+      <a th:each="m : ${months}"
+         th:href="@{/stats(month=${m})}"
+         class="month-chip"
+         th:classappend="${m == selectedMonth} ? ' active'"
+         th:text="${m}">
+      </a>
+    </div>
+  </div>
+
+  <!-- No data at all -->
+  <div class="empty-state" th:if="${months.isEmpty()}">
+    <div class="empty-icon">🎮</div>
+    <h2>No data yet</h2>
+    <p>Start playing games and they'll appear here.</p>
+  </div>
+
+  <div th:if="${selectedMonth != null}">
+
+    <div class="page-header">
+      <h1 class="page-title" th:text="${displayMonth}">November 2026</h1>
+    </div>
+
+    <!-- Summary cards -->
+    <div class="stat-cards">
+      <div class="stat-card">
+        <span class="stat-icon-wrap">⏱</span>
+        <div class="stat-value" th:text="${totalTime}">0h</div>
+        <div class="stat-label">Time Played</div>
+      </div>
+      <div class="stat-card">
+        <span class="stat-icon-wrap">🚀</span>
+        <div class="stat-value" th:text="${totalLaunches}">0</div>
+        <div class="stat-label">Total Launches</div>
+      </div>
+      <div class="stat-card">
+        <span class="stat-icon-wrap">🎮</span>
+        <div class="stat-value" th:text="${gameCount}">0</div>
+        <div class="stat-label">Games Played</div>
+      </div>
+      <div class="stat-card">
+        <span class="stat-icon-wrap">★</span>
+        <div class="stat-value stat-value-sm" th:text="${topGame}">—</div>
+        <div class="stat-label">Most Played</div>
+      </div>
+    </div>
+
+    <!-- Chart -->
+    <div class="card chart-card" th:if="${!stats.isEmpty()}">
+      <div class="card-header">Top Games</div>
+      <div class="chart-wrapper" th:style="'height: ' + ${chartHeight} + 'px'">
+        <canvas id="chart"></canvas>
+      </div>
+    </div>
+
+    <!-- Table -->
+    <div class="card" th:if="${!stats.isEmpty()}">
+      <div class="card-header">All Games</div>
+      <table class="stats-table">
+        <thead>
+          <tr>
+            <th class="col-rank">#</th>
+            <th>Game</th>
+            <th class="col-launches">Launches</th>
+            <th class="col-time">Time Played</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr th:each="s, i : ${stats}">
+            <td class="col-rank">
+              <span class="rank-badge"
+                    th:classappend="${i.index == 0} ? ' gold' : (${i.index == 1} ? ' silver' : (${i.index == 2} ? ' bronze' : ''))"
+                    th:text="${i.count}">1</span>
+            </td>
+            <td class="col-game" th:text="${s.gameName()}"></td>
+            <td class="col-launches" th:text="${s.launchCount()}"></td>
+            <td class="col-time">
+              <div class="time-cell">
+                <span th:text="${s.formattedTime()}"></span>
+                <div class="time-bar-track">
+                  <div class="time-bar-fill" th:style="'width: ' + ${s.sharePercent()} + '%'"></div>
+                </div>
+              </div>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <!-- Empty month -->
+    <div class="empty-state" th:if="${stats.isEmpty()}">
+      <div class="empty-icon">📊</div>
+      <p>No data for this month.</p>
+    </div>
+
+  </div>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<script th:inline="javascript">
+/*<![CDATA[*/
+(function () {
+  const data = /*[[${chartData}]]*/ [];
+  if (!data.length) return;
+
+  new Chart(document.getElementById('chart'), {
+    type: 'bar',
+    data: {
+      labels: data.map(d => d.name),
+      datasets: [{
+        data: data.map(d => d.hours),
+        backgroundColor: data.map((_, i) =>
+          i === 0 ? '#e53e3e' : `rgba(229,62,62,${Math.max(0.25, 0.75 - i * 0.05)})`
+        ),
+        borderRadius: 4,
+        borderSkipped: false
+      }]
+    },
+    options: {
+      indexAxis: 'y',
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          backgroundColor: '#181818',
+          borderColor: '#242424',
+          borderWidth: 1,
+          titleColor: '#fc8181',
+          bodyColor: '#d0d0d0',
+          padding: 10,
+          callbacks: {
+            label: ctx => {
+              const h = Math.floor(ctx.raw);
+              const m = Math.round((ctx.raw - h) * 60);
+              return m > 0 ? ` ${h}h ${m}m` : ` ${h}h`;
+            }
+          }
+        }
+      },
+      scales: {
+        x: {
+          ticks: { color: '#454565', callback: v => v + 'h' },
+          grid:  { color: '#13131e' },
+          border:{ color: '#13131e' }
+        },
+        y: {
+          ticks: { color: '#b0b0c8', font: { size: 13 } },
+          grid:  { display: false },
+          border:{ display: false }
+        }
+      }
+    }
+  });
+})();
+/*]]>*/
+</script>
+
+</body>
+</html>
